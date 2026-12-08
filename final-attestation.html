@@ -25,12 +25,46 @@
   .option.correct{background:#d4edda}.option.wrong{background:#f8d7da}
   .option.correct.locked:hover{background:#d4edda}.option.wrong.locked:hover{background:#f8d7da}
   .ttk-hint{font-size:13px;color:#666;margin:0 0 12px;line-height:1.5}
-  .ttk-row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+  
+  /* Стили для полей ввода и выпадающего списка */
+  .ttk-row{display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;position:relative;}
   .ttk-row .ttk-ing{flex:2 1 150px;min-width:0}
   .ttk-row .ttk-amt{flex:1 1 100px;min-width:0;font-size:16px;text-align:center}
   .ttk-input{padding:10px 12px;border:2px solid #d0d7de;border-radius:8px;font-size:15px;outline:none;transition:border .12s;width:100%}
   .ttk-input:focus{border-color:#c0392b}
   .ttk-input:disabled{background:#f0f2f5;color:#666;cursor:not-allowed}
+  
+  .custom-autocomplete {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    background: #fff;
+    border: 1px solid #d0d7de;
+    border-radius: 8px;
+    max-height: 40vh;
+    overflow-y: auto;
+    z-index: 1000;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    margin-top: 4px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .custom-autocomplete-item {
+    padding: 12px;
+    font-size: 14px;
+    cursor: pointer;
+    border-bottom: 1px solid #f0f2f5;
+    user-select: none;
+    touch-action: manipulation;
+  }
+  .custom-autocomplete-item:last-child {
+    border-bottom: none;
+  }
+  .custom-autocomplete-item:hover,
+  .custom-autocomplete-item:active {
+    background: #eef4fb;
+  }
+
   .ttk-result{margin-top:10px;padding:12px 14px;border-radius:8px;font-size:13px;line-height:1.6}
   .ttk-result.ok{background:#d4edda;color:#155724}
   .ttk-result.bad{background:#f8d7da;color:#721c24}
@@ -76,8 +110,6 @@
 <div class="warning" id="warning"></div>
 <div id="testBox"></div>
 <div id="result" class="result" style="display:none"></div>
-
-<datalist id="all-ingredients"></datalist>
 
 <script>
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzbjmYk6lzqYcDAnsJZTqxuRO5vVcZs5Q9MlPbtPK9gEnMlEWFpJpq3FtQsdi_cPR4y/exec';
@@ -239,32 +271,84 @@ const TTK_BLOCK5 = [
   {name:"Эпл Спритц", ing:[["Кордиал Эстрагон/яблоко/алоэ",40,"мл"],["Джин хаус",20,"мл"],["Мартини Экстра Драй",40,"мл"],["Ликер яблоко",15,"мл"],["Игристое хаус",50,"мл"]]}
 ];
 
-/* ============================================================
-   DATALIST — дедупликация по нормализованному ключу
-   ============================================================ */
-function ingredientKey(name) {
-  return String(name || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
-}
-
-(function fillDatalist() {
+// Собираем уникальные ингредиенты для автодополнения
+const ALL_INGREDIENTS = (() => {
   const map = new Map();
   TTK_BLOCK5.forEach(c => c.ing.forEach(([n]) => {
-    const key = ingredientKey(n);
+    const key = n.toLowerCase().replace(/ё/g, 'е').trim();
     if (!map.has(key)) map.set(key, n);
   }));
-  const dl = document.getElementById('all-ingredients');
-  Array.from(map.values())
-    .sort((a, b) => a.localeCompare(b, 'ru', { sensitivity: 'base' }))
-    .forEach(name => {
-      const opt = document.createElement('option');
-      opt.value = name;
-      dl.appendChild(opt);
-    });
+  return Array.from(map.values()).sort((a, b) => a.localeCompare(b, 'ru'));
 })();
 
-/* ============================================================
-   ВСПОМОГАТЕЛЬНОЕ
-   ============================================================ */
+// ============================================================
+// КАСТОМНЫЙ ВЫПАДАЮЩИЙ СПИСОК (работает на мобилках)
+// ============================================================
+function showDropdown(input) {
+  const existing = document.querySelector('.custom-autocomplete');
+  if (existing) existing.remove();
+  
+  const query = input.value.trim().toLowerCase().replace(/ё/g, 'е');
+  let filtered = ALL_INGREDIENTS;
+  if (query) {
+    filtered = ALL_INGREDIENTS.filter(item => 
+      item.toLowerCase().replace(/ё/g, 'е').includes(query)
+    );
+  }
+  
+  if (filtered.length === 0) return;
+  
+  const dd = document.createElement('div');
+  dd.className = 'custom-autocomplete';
+  
+  filtered.forEach(item => {
+    const div = document.createElement('div');
+    div.className = 'custom-autocomplete-item';
+    div.textContent = item;
+    
+    // ИСПОЛЬЗУЕМ CLICK ВМЕСТО TOUCHSTART, чтобы можно было скроллить
+    div.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      input.value = item;
+      dd.remove();
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    
+    dd.appendChild(div);
+  });
+  
+  const container = input.closest('.ttk-row');
+  if (container) {
+    container.appendChild(dd);
+  }
+}
+
+function hideDropdown() {
+  const dd = document.querySelector('.custom-autocomplete');
+  if (dd) dd.remove();
+}
+
+document.addEventListener('focusin', (e) => {
+  if (e.target.classList.contains('ttk-ing')) {
+    showDropdown(e.target);
+  }
+});
+
+document.addEventListener('input', (e) => {
+  if (e.target.classList.contains('ttk-ing') && e.isTrusted) {
+    showDropdown(e.target);
+  }
+});
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.ttk-ing') && !e.target.closest('.custom-autocomplete')) {
+    hideDropdown();
+  }
+});
+
+// ============================================================
+
 function shuffleArray(arr) {
   const a = arr.slice();
   for (let i = a.length - 1; i > 0; i--) {
@@ -308,9 +392,6 @@ function buildTest() {
 let submitted = false, testStarted = false, secondsLeft = 0, timerInterval = null, TEST_TIME_MIN = 90, userName = '';
 let CURRENT = [];
 
-/* ============================================================
-   РЕНДЕР
-   ============================================================ */
 function render(questions) {
   const box = document.getElementById('testBox');
   let html = '';
@@ -335,7 +416,7 @@ function render(questions) {
         <p class="ttk-hint">Введите <b>все ${n} ингредиентов</b> этого коктейля и их количество (мл/г).</p>`;
       for (let k = 0; k < n; k++) {
         html += `<div class="ttk-row">
-          <input type="text" name="ttkIng${i}_${k}" list="all-ingredients" placeholder="Ингредиент…" class="ttk-input ttk-ing" autocomplete="off" oninput="updateProgress()">
+          <input type="text" name="ttkIng${i}_${k}" placeholder="Ингредиент…" class="ttk-input ttk-ing" autocomplete="off" oninput="updateProgress()">
           <input type="text" inputmode="decimal" name="ttkAmt${i}_${k}" placeholder="Кол-во" class="ttk-input ttk-amt" autocomplete="off" oninput="updateProgress()">
         </div>`;
       }
@@ -347,9 +428,6 @@ function render(questions) {
   box.innerHTML = html;
 }
 
-/* ============================================================
-   СТАРТ / ТАЙМЕР / ПРОГРЕСС
-   ============================================================ */
 function startTest() {
   const name = document.getElementById('userName').value.trim();
   if (name.length < 3) {
@@ -423,9 +501,6 @@ function updateProgress() {
   document.getElementById('warning').classList.remove('show');
 }
 
-/* ============================================================
-   ПРОВЕРКА БЛОКА 5
-   ============================================================ */
 function norm(s) {
   return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
 }
@@ -490,9 +565,6 @@ function checkTtk(q, answers) {
   return { ok, correctCount, total: q.ingredients.length, used, detail };
 }
 
-/* ============================================================
-   СДАЧА
-   ============================================================ */
 function submit(isAuto) {
   if (submitted || !testStarted) return;
 
@@ -613,9 +685,6 @@ function submit(isAuto) {
   res.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
-/* ============================================================
-   СБРОС / УТИЛИТЫ
-   ============================================================ */
 function reset() {
   submitted = false; testStarted = false;
   if (timerInterval) clearInterval(timerInterval);
