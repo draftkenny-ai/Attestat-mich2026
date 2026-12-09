@@ -5,7 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Школа Моряк и Чайка</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🍸</text></svg>">
-<!-- Подключаем официальный скрипт Telegram -->
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
@@ -60,7 +59,6 @@
 
   .footer {text-align: center;color: rgba(255, 255, 255, 0.85);font-size: 13.5px;margin-top: 40px;padding-bottom: 30px;line-height: 1.8;}
 
-  /* Модальные окна и iframe */
   #iframe-modal, #ttk-page {display: none;position: fixed;top: 0; left: 0; right: 0; bottom: 0;background: #f0f2f5;z-index: 10000;flex-direction: column;}
   #iframe-modal.active, #ttk-page.active {display: flex;}
   .iframe-header {background: #fff;padding: 12px 20px;display: flex;align-items: center;gap: 16px;box-shadow: 0 2px 8px rgba(0,0,0,0.1);flex-shrink: 0;}
@@ -88,9 +86,6 @@
   .ttk-ing-name {color: #333; font-weight: 500;}
   .ttk-ing-weight {color: #9333ea; font-weight: 700; white-space: nowrap; margin-left: 10px;}
 
-  /* ==========================================
-     НИЖНЕЕ МЕНЮ (BOTTOM NAVIGATION)
-     ========================================== */
   .bottom-nav {
     position: fixed;
     bottom: 0; left: 0; right: 0;
@@ -151,7 +146,6 @@
 <body>
 <script src="auth.js?v=103"></script>
 
-<!-- Основной контент (Вкладка "Тесты") -->
 <div class="container" id="mainContent">
   <div class="header">
     <h1>Школа Барменов "Моряк и Чайка"</h1>
@@ -462,7 +456,6 @@
   </div>
 </div>
 
-<!-- ТТК (Открывается вместо главного контента) -->
 <div id="ttk-page">
   <div class="ttk-content-wrapper">
     <div class="ttk-tabs" id="ttk-tabs"></div>
@@ -470,17 +463,11 @@
   </div>
 </div>
 
-<!-- Iframe (Профиль / Админка) -->
 <div id="iframe-modal">
-  <div class="iframe-header" style="display:none;">
-    <!-- Скрываем старую кнопку, так как используем нативную кнопку Telegram -->
-  </div>
+  <div class="iframe-header" style="display:none;"></div>
   <iframe id="iframe-content" src="about:blank" allow="autoplay"></iframe>
 </div>
 
-<!-- ==========================================
-     НИЖНЕЕ МЕНЮ
-     ========================================== -->
 <div class="bottom-nav" id="bottomNav">
   <button class="bottom-nav-item active" onclick="switchTab('home')">
     <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
@@ -507,16 +494,12 @@
 const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzbjmYk6lzqYcDAnsJZTqxuRO5vVcZs5Q9MlPbtPK9gEnMlEWFpJpq3FtQsdi_cPR4y/exec';
 const STORAGE_KEY = 'mich_auth';
 
-// ==========================================
-// ИНИЦИАЛИЗАЦИЯ TELEGRAM WEB APP
-// ==========================================
 let tg = window.Telegram?.WebApp;
 if (tg) {
   tg.ready();
-  tg.expand(); // Развернуть на весь экран
-  tg.setHeaderColor('#4a90d9'); // Цвет шапки под стиль сайта
+  tg.expand();
+  tg.setHeaderColor('#4a90d9');
   
-  // Обработка нативной кнопки "Назад" в Telegram
   tg.BackButton.onClick(() => {
     if (document.getElementById('iframe-modal').classList.contains('active')) {
       closeIframe();
@@ -528,19 +511,13 @@ if (tg) {
   });
 }
 
-// ==========================================
-// НАВИГАЦИЯ ПО ВКЛАДКАМ
-// ==========================================
 function switchTab(tab) {
-  // Сброс активных кнопок
   document.querySelectorAll('.bottom-nav-item').forEach(el => el.classList.remove('active'));
   
-  // Скрываем все контентные блоки
   document.getElementById('mainContent').style.display = 'none';
   document.getElementById('ttk-page').classList.remove('active');
   document.getElementById('iframe-modal').classList.remove('active');
   
-  // Показываем нужный блок
   if (tab === 'home') {
     document.getElementById('mainContent').style.display = 'block';
     document.querySelector('.bottom-nav-item:nth-child(1)').classList.add('active');
@@ -566,9 +543,6 @@ function switchTab(tab) {
   }
 }
 
-// ==========================================
-// БАЗА ДАННЫХ ТТК
-// ==========================================
 const TTK_DATA = {
   "Морская классика": [
     { name: "Апероль спритц", method: "Билд", glass: "Винка", desc: "Классический итальянский коктейль. На основе игристого, и цитрусового ликера Апероль.", ing: [["Ликер Апероль", "60 мл"], ["Вода газированная", "30 мл"], ["Игристое хаус", "120 мл"]] },
@@ -644,10 +618,7 @@ document.addEventListener('DOMContentLoaded', () => {
   checkAdminAccess();
 });
 
-// Проверка, показывать ли вкладку админа (заглушка, если у вас есть логика прав - используйте её)
 function checkAdminAccess() {
-  // Если пользователь - админ (например, проверяем localStorage)
-  // Для теста можно раскомментировать строку ниже:
   // document.getElementById('adminTab').style.display = 'flex';
 }
 
@@ -720,13 +691,6 @@ function openTTK(e) {
 
 function closeTTK() {
   switchTab('home');
-}
-
-function logoutUser() {
-  if (confirm('Вы уверены, что хотите выйти?')) {
-    localStorage.removeItem('mich_user');
-    window.location.href = 'register.html';
-  }
 }
 
 function setupIframeLinks() {
