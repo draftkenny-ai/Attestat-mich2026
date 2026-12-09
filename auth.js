@@ -1,4 +1,4 @@
-/* auth.js — защита страниц + автозаполнение ФИО из аккаунта */
+/* auth.js — защита страниц + автозаполнение ФИО из аккаунта (РЕЖИМ ДИАГНОСТИКИ) */
 (function () {
   const KEY = 'mich_user';
   const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzbjmYk6lzqYcDAnsJZTqxuRO5vVcZs5Q9MlPbtPK9gEnMlEWFpJpq3FtQsdi_cPR4y/exec';
@@ -9,17 +9,12 @@
 
   if (isRegisterPage || isAdminPage) return;
 
-  // Защита от кнопки "Назад" (чтобы не открывалась страница из кэша)
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) location.reload();
-  });
-
   const isIframe = window.top !== window.self;
 
-  // СКРЫВАЕМ КОНТЕНТ ВСЕГДА (даже в iframe), пока не проверим доступ
   document.documentElement.style.display = 'none';
 
-  function goToLogin() {
+  function goToLogin(reason) {
+    alert('ВЫХОД НА СТРАНИЦУ ВХОДА!\nПричина: ' + reason);
     try { localStorage.removeItem(KEY); } catch(e) {}
     if (isIframe) window.top.location.href = 'register.html';
     else location.replace('register.html');
@@ -28,27 +23,35 @@
   let user = null;
   try { user = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch(e) {}
 
-  if (!user || user.status !== 'approved') {
-    goToLogin();
+  if (!user) {
+    goToLogin('В localStorage нет данных пользователя (mich_user). Вы не авторизованы.');
+    return;
+  }
+
+  if (user.status !== 'approved') {
+    goToLogin('Статус пользователя в localStorage не "approved" (равен: ' + user.status + ').');
     return;
   }
 
   let redirected = false;
-  const redirectToLogin = () => {
+  const redirectToLogin = (reason) => {
     if (redirected) return;
     redirected = true;
-    goToLogin();
+    goToLogin(reason || 'Google не подтвердил сессию (valid: false) или истекло время ожидания.');
   };
 
-  const timeoutId = setTimeout(redirectToLogin, 8000);
+  const timeoutId = setTimeout(() => {
+    redirectToLogin('Превышено время ожидания ответа от Google (8 секунд).');
+  }, 8000);
 
   const cbName = 'cb_auth_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
   window[cbName] = (data) => {
     clearTimeout(timeoutId);
     delete window[cbName];
     
+    console.log('ОТВЕТ ОТ GOOGLE:', data);
+
     if (data && data.valid) {
-      // Принудительно обновляем права из базы (даже если это пустой объект)
       if (data.access !== undefined) {
         user.access = data.access;
         localStorage.setItem(KEY, JSON.stringify(user));
@@ -57,31 +60,24 @@
       document.documentElement.style.display = 'block';
       setupPage(user);
     } else {
-      redirectToLogin();
+      redirectToLogin('Google ответил, что сессия недействительна. Проверьте статус (approved) и токен в Таблице.');
     }
   };
 
   const s = document.createElement('script');
   s.src = `${WEB_APP_URL}?action=checkSession&userId=${encodeURIComponent(user.id)}&token=${encodeURIComponent(user.token)}&callback=${cbName}`;
-  s.onerror = redirectToLogin;
+  s.onerror = () => redirectToLogin('Ошибка сети при запросе к Google Apps Script.');
   document.body.appendChild(s);
 
   function setupPage(user) {
     window.MICH_USER = user;
 
-    // Вспомогательная функция проверки доступа
     function checkAccess(topicId) {
       if (!user.access) return false;
-      
-      // Если админ дал доступ ко всему (старая логика)
       if (user.access.all === true) return true;
-      
-      // Проверка на новые глобальные галочки
       if (topicId === 'final-attestation' && user.access.final_all === true) return true;
       if (topicId.startsWith('lec_') && user.access.lec_all === true) return true;
       if (!topicId.startsWith('lec_') && topicId !== 'final-attestation' && user.access.test_all === true) return true;
-
-      // Индивидуальные разрешения (если кто-то выдавал точечно)
       return user.access[topicId] === true;
     }
 
