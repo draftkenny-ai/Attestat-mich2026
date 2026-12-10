@@ -598,10 +598,13 @@ function submit(isAuto) {
       const isCorrect = userAns === q.a;
       if (isCorrect) score++;
       if (!isCorrect) {
+           const userInputs = answers.map(a => `${a.ing || '—'} ${a.amt ? '(' + a.amt + ')' : ''}`).join(', ');
         errorByBlock[q.block].push(
-          `№${i + 1}. ${q.q}\n` +
-          `Ответ: ${userAns >= 0 ? q.o[userAns] : '— (нет ответа)'}\n` +
-          `Правильный: ${q.o[q.a]}`
+          `№${i + 1}. Коктейль «${q.cocktailName}»\n` +
+          `Верно ${r.correctCount} из ${r.total}\n` +
+          `Ваш ответ: ${userInputs || '—'}\n` +
+          `Правильные:\n` +
+          q.ingredients.map(([nn, aa, uu]) => `- ${nn} — ${aa} ${uu}`).join('\n')
         );
       }
       q.o.forEach((opt, j) => {
