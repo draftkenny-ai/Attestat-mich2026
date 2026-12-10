@@ -306,7 +306,6 @@ function showDropdown(input) {
     div.className = 'custom-autocomplete-item';
     div.textContent = item;
     
-    // ИСПОЛЬЗУЕМ CLICK ВМЕСТО TOUCHSTART, чтобы можно было скроллить
     div.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -597,16 +596,16 @@ function submit(isAuto) {
       const userAns = selected ? +selected.value : -1;
       const isCorrect = userAns === q.a;
       if (isCorrect) score++;
+      
+      // ИСПРАВЛЕНО: Возвращен правильный код для обычных вопросов
       if (!isCorrect) {
-           const userInputs = answers.map(a => `${a.ing || '—'} ${a.amt ? '(' + a.amt + ')' : ''}`).join(', ');
         errorByBlock[q.block].push(
-          `№${i + 1}. Коктейль «${q.cocktailName}»\n` +
-          `Верно ${r.correctCount} из ${r.total}\n` +
-          `Ваш ответ: ${userInputs || '—'}\n` +
-          `Правильные:\n` +
-          q.ingredients.map(([nn, aa, uu]) => `- ${nn} — ${aa} ${uu}`).join('\n')
+          `№${i + 1}. ${q.q}\n` +
+          `Ответ: ${userAns >= 0 ? q.o[userAns] : '— (нет ответа)'}\n` +
+          `Правильный: ${q.o[q.a]}`
         );
       }
+      
       q.o.forEach((opt, j) => {
         const optLabel = document.getElementById(`q${i}o${j}`);
         optLabel.querySelector('input').disabled = true;
@@ -635,9 +634,13 @@ function submit(isAuto) {
       } else {
         box.className = 'ttk-result bad';
         box.innerHTML = `❌ Верно ${r.correctCount} из ${r.total}. Правильные ингредиенты:<ul>${list}</ul>`;
+        
+        // ИСПРАВЛЕНО: Добавлен вывод ответов пользователя в отчет ТТК
+        const userInputs = answers.map(a => `${a.ing || '—'} ${a.amt ? '(' + a.amt + ')' : ''}`).join(', ');
         errorByBlock[q.block].push(
           `№${i + 1}. Коктейль «${q.cocktailName}»\n` +
           `Верно ${r.correctCount} из ${r.total}\n` +
+          `Ваш ответ: ${userInputs || '—'}\n` +
           `Правильные:\n` +
           q.ingredients.map(([nn, aa, uu]) => `- ${nn} — ${aa} ${uu}`).join('\n')
         );
